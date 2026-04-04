@@ -1,12 +1,15 @@
 'use client';
 
-import { Clock, Maximize2, MicOff, Mic, PhoneOff, StickyNote, User, Play, Loader2 } from 'lucide-react';
+import { Clock, Maximize2, MicOff, Mic, PhoneOff, StickyNote, User, Play, Loader2, Video } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState, useRef } from 'react';
 import { useConversation, ConversationProvider } from '@elevenlabs/react';
 
 function ActiveSessionContent() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
   const searchParams = useSearchParams();
   const name = searchParams.get('name') || 'Unknown Trainee';
   const role = searchParams.get('role') || 'Unknown Role';
@@ -19,6 +22,8 @@ function ActiveSessionContent() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [transcripts, setTranscripts] = useState<{ source: string; text: string }[]>([]);
   const [balance, setBalance] = useState({ you: 35, guest: 65 });
+  const [frames, setFrames] = useState<string[]>([]);
+  const [isVideoActive, setIsVideoActive] = useState(false);
 
   // ElevenLabs Conversational AI Integration
   const conversation = useConversation({
@@ -70,20 +75,47 @@ function ActiveSessionContent() {
     return `${m}:${s}`;
   };
 
-  const handleStartSession = useCallback(async () => {
+  // Frame Capture Effect for Visual Evaluation
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (isConnected && isVideoActive && videoRef.current && canvasRef.current) {
+      interval = setInterval(() => {
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        if (video && canvas && video.readyState === video.HAVE_ENOUGH_DATA) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const base64Image = canvas.toDataURL('image/jpeg', 0.5); // Low quality to save memory
+            setFrames(prev => [...prev, base64Image]);
+          }
+        }
+      }, 5000); // Capture every 5 seconds
+    }
+    return () => clearInterval(interval);
+  }, [isConnected, isVideoActive]);
+
+  const handleStartSession = useCallback(async () => {       
     try {
-      // Prompt for microphone access
-      await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Prompt for microphone and camera access
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        setIsVideoActive(true);
+      }
 
       // Fetch the signed URL token securely from our API route
-      const tokenResponse = await fetch('/api/agent/token');
+      const tokenResponse = await fetch('/api/agent/token'); 
       if (!tokenResponse.ok) {
         throw new Error('Failed to fetch ElevenLabs signed token. Check your environment variables.');
       }
 
-      const { signedUrl } = await tokenResponse.json();
+      const { signedUrl } = await tokenResponse.json();      
 
-      await conversation.startSession({ 
+      await conversation.startSession({
         signedUrl,
         clientTools: {}, // Optionally add client tools here later
         dynamicVariables: {
@@ -94,7 +126,7 @@ function ActiveSessionContent() {
       });
     } catch (error) {
       console.error('Failed to start the conversation:', error);
-      alert('Could not start conversation. Make sure microphone permissions are granted and environment variables are set.');
+      alert('Could not start conversation. Make sure microphone and camera permissions are granted.');
     }
   }, [conversation, name, role, scenario]);
 
@@ -102,29 +134,68 @@ function ActiveSessionContent() {
     if (isConnected) {
       await conversation.endSession();
     }
-    // Save transcript to local storage before navigating
-    localStorage.setItem('Tirat_latest_transcript', JSON.stringify(transcripts));
     
+    // Stop video tracks
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach(track => track.stop());
+    }
+
+    // Save transcript and frames to local storage before navigating    
+    localStorage.setItem('Tirat_latest_transcript', JSON.stringify(transcripts));
+    localStorage.setItem('Tirat_latest_frames', JSON.stringify(frames));
+
     // Slight delay to ensure saving before routing and give the user feedback
     setTimeout(() => {
       window.location.href = reportUrl;
     }, 300);
-  }, [conversation, isConnected, transcripts, reportUrl]);
+  }, [conversation, isConnected, transcripts, frames, reportUrl]);
 
   return (
-    <main className="flex-grow flex flex-col pt-12 px-12 pb-24 items-center relative w-full min-h-screen bg-surface">
+    <main className="flex-grow flex flex-col pt-12 px-12 pb-24 items-center relative w-full min-h-screen bg-surface">     
       {/* Trainee Info Overlay (Top Left) */}
-      <div className="absolute left-12 top-24 z-40">
+      <div className="absolute left-12 top-24 z-40 flex flex-col gap-6">
         <div className="glass-panel p-4 rounded-2xl border border-outline-variant/15 flex items-center gap-4">
           <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-            <User className="w-5 h-5 text-primary" />
+            <User className="w-5 h-5 text-primary" />        
           </div>
           <div>
             <p className="font-headline font-bold text-primary text-sm">{name}</p>
             <p className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant">{role}</p>
           </div>
         </div>
+
+        {/* Video Feed Preview */}
+        <div className="glass-panel p-2 rounded-2xl border border-outline-variant/15 w-64 overflow-hidden relative shadow-lg shadow-surface-container-highest">
+          <div className="aspect-video bg-surface-container-lowest rounded-xl overflow-hidden relative flex items-center justify-center">
+            <video 
+              ref={videoRef} 
+              autoPlay 
+              playsInline 
+              muted 
+              className={`w-full h-full object-cover transition-opacity duration-500 hover:scale-105 active:scale-95 ${isVideoActive ? 'opacity-100' : 'opacity-0'}`} 
+            />
+            {!isVideoActive && (
+              <div className="absolute flex flex-col items-center justify-center text-on-surface-variant/50">
+                <Video className="w-8 h-8 mb-2 opacity-50" />
+                <span className="text-[10px] font-label uppercase tracking-widest font-bold">Camera Off</span>
+              </div>
+            )}
+          </div>
+          
+          {/* Active recording indicator */}
+          {isVideoActive && (
+            <div className="absolute top-4 right-4 flex items-center gap-2 bg-black/50 backdrop-blur-md px-2 py-1 rounded-full">
+              <div className="w-1.5 h-1.5 rounded-full bg-error animate-pulse"></div>
+              <span className="text-[8px] font-bold text-white uppercase tracking-widest">Rec</span>
+            </div>
+          )}
+        </div>
+        
+        {/* Hidden canvas for capturing frames */}
+        <canvas ref={canvasRef} className="hidden" />
       </div>
+
 
       {/* Central Visualization Section */}
       <div className="flex flex-col items-center justify-center flex-grow mt-20">

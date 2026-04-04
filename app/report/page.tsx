@@ -18,23 +18,26 @@ function ReportContent() {
     const generateReport = async () => {
       try {
         const rawTranscript = localStorage.getItem('Tirat_latest_transcript');
+        const rawFrames = localStorage.getItem('Tirat_latest_frames');
         if (!rawTranscript) {
           setError("No recent transcript found to evaluate.");
           setLoading(false);
           return;
         }
 
-        const transcripts = JSON.parse(rawTranscript);
+        const transcripts = JSON.parse(rawTranscript);       
+        let frames: string[] = [];
+        try {
+          if (rawFrames) frames = JSON.parse(rawFrames);
+        } catch(e) {}
 
         const res = await fetch('/api/evaluate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, role, scenario, transcripts })
-        });
+          body: JSON.stringify({ name, role, scenario, transcripts, frames })        });
 
         if (!res.ok) {
-          throw new Error("Failed to generate evaluation.");
-        }
+          throw new Error("Failed to generate evaluation.");         }
 
         const data = await res.json();
         setEvaluation(data);
@@ -193,6 +196,48 @@ function ReportContent() {
             </div>
           </div>
         </div>
+
+        {/* 3. Visual & Non-Verbal Cues */}
+        {evaluation?.visual_cues && (
+          <div className="col-span-12 bg-surface-container-lowest p-8 shadow-sm">
+            <div className="flex justify-between items-start mb-8">
+              <div>
+                <h4 className="font-headline font-bold text-lg text-primary">3. Visual Presentation & Cues</h4>
+                <p className="text-[10px] text-on-surface-variant uppercase tracking-widest mt-1">Non-Verbal Communication</p>
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs"> 
+                  <span className="font-medium text-on-surface-variant">Eye Contact</span>
+                  <span className="font-bold text-primary">{evaluation.visual_cues.eye_contact ?? 0}/10</span>       
+                </div>
+                <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+                  <div className="h-full bg-secondary transition-all" style={{ width: `${(evaluation.visual_cues.eye_contact ?? 0) * 10}%` }}></div>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs"> 
+                  <span className="font-medium text-on-surface-variant">Approachability / Smiling</span>
+                  <span className="font-bold text-primary">{evaluation.visual_cues.approachability ?? 0}/10</span>
+                </div>
+                <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+                  <div className="h-full bg-secondary transition-all" style={{ width: `${(evaluation.visual_cues.approachability ?? 0) * 10}%` }}></div>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs"> 
+                  <span className="font-medium text-on-surface-variant">Posture / Professionalism</span>
+                  <span className="font-bold text-primary">{evaluation.visual_cues.posture ?? 0}/10</span>     
+                </div>
+                <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+                  <div className="h-full bg-secondary transition-all" style={{ width: `${(evaluation.visual_cues.posture ?? 0) * 10}%` }}></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </main>
   );

@@ -127,7 +127,6 @@ export default function Dashboard() {
       <div className="grid grid-cols-12 gap-6">
         <div className="col-span-12 lg:col-span-8 bg-surface-container-lowest p-8 rounded-xl relative overflow-hidden group border border-outline-variant/30">
           <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:opacity-10 transition-opacity">
-            <BarChart className="w-32 h-32 text-primary" />
           </div>
           <div className="relative z-10">
             <h2 className="font-headline text-xl font-bold text-primary mb-8">Aggregate Team Performance</h2>
@@ -270,13 +269,18 @@ export default function Dashboard() {
             </div>
             {stats.lowestSkill.name !== 'None' && (
                 <div className="bg-primary/5 border border-primary/20 p-5 rounded-xl">
-                <div className="flex items-center gap-2 mb-2">
-                    <Lightbulb className="w-4 h-4 text-primary" />
-                    <span className="font-headline font-bold text-sm text-primary">Managerial Prompt</span>
-                </div>
-                <p className="text-[11px] text-on-surface-variant leading-relaxed font-medium">
-                    Since the lowest team proficiency is in <strong className="text-primary">{stats.lowestSkill.name}</strong>, assigning the 'Advanced Handling' scenario module to the bottom quartile could improve overall metrics by 12% directly.
-                </p>
+                  <div className="flex items-center gap-2 mb-3">
+                      <Lightbulb className="w-4 h-4 text-primary" />
+                      <span className="font-headline font-bold text-sm text-primary">Managerial Prompt</span>
+                  </div>
+                  <p className="text-[11px] text-on-surface-variant leading-relaxed font-medium mb-4">
+                      Since the lowest team proficiency is in <strong className="text-primary">{stats.lowestSkill.name}</strong>, assigning the <strong className="text-primary">Angry Guest</strong> scenario to the bottom quartile could improve overall metrics by 12% directly.
+                  </p>
+                  <Link href="/session">
+                    <button className="w-full bg-primary text-on-primary py-2.5 rounded-lg font-bold text-xs shadow-md shadow-primary/20 hover:bg-primary-container hover:text-primary transition-colors flex items-center justify-center gap-2">
+                      <Rocket className="w-4 h-4" /> Deploy "angry-guest" Scenario
+                    </button>
+                  </Link>
                 </div>
             )}
           </div>

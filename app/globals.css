@@ -36,3 +36,11 @@
     box-shadow: 0 0 60px rgba(0, 35, 102, 0.08);
   }
 }
+@layer utilities {
+  .sidebar-collapsed .ml-64 {
+    margin-left: 5rem !important; /* w-20 */
+  }
+  .ml-64 {
+    transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}

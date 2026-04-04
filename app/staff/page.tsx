@@ -1,13 +1,18 @@
 'use client';
 
 import { supabase } from '@/lib/supabase';
-import { UserPlus, Star, Briefcase, Activity } from 'lucide-react';
+import { UserPlus, Star, Briefcase, Activity, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 export default function StaffPage() {
-  const [staffData, setStaffData] = useState<any[]>([]);
+  const [staffData, setStaffData] = useState<any[]>([]);     
   const [isLoading, setIsLoading] = useState(true);
+  
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [newStaffName, setNewStaffName] = useState('');
+  const [newStaffRole, setNewStaffRole] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     async function loadData() {
@@ -62,9 +67,38 @@ export default function StaffPage() {
       setStaffData(aggregatedData);
       setIsLoading(false);
     }
-    
+
     loadData();
   }, []);
+
+  const handleAddStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newStaffName.trim() || !newStaffRole.trim()) return;
+    
+    setIsSubmitting(true);
+    const { data: newEmployee, error } = await supabase
+      .from('employees')
+      .insert([{ name: newStaffName.trim(), role: newStaffRole.trim() }])
+      .select()
+      .single();
+      
+    if (error) {
+      console.error("Error creating employee:", error);
+      alert("Failed to add staff member.");
+    } else if (newEmployee) {
+      const newStaffWithStats = {
+        ...newEmployee,
+        sessionCount: 0,
+        avgGrade: "0.0",
+        softSkillsAvg: { listening: "0.0", tone: "0.0", problem: "0.0" }
+      };
+      setStaffData(prev => [...prev, newStaffWithStats].sort((a, b) => a.name.localeCompare(b.name)));
+      setIsModalOpen(false);
+      setNewStaffName('');
+      setNewStaffRole('');
+    }
+    setIsSubmitting(false);
+  };
 
   return (
     <div className="ml-64 pt-24 p-8 min-h-screen bg-surface">
@@ -74,7 +108,10 @@ export default function StaffPage() {
             <h1 className="text-3xl font-headline font-extrabold text-primary mb-2">Staff Directory</h1>
             <p className="text-on-surface-variant">Manage your team and review their aggregated analytical performance.</p>
           </div>
-          <button className="bg-primary text-secondary-container px-6 py-3 rounded-xl font-label font-bold text-sm tracking-wide hover:shadow-lg hover:shadow-primary/20 transition-all flex items-center gap-2">
+          <button 
+            onClick={() => setIsModalOpen(true)}
+            className="bg-primary text-secondary-container px-6 py-3 rounded-xl font-label font-bold text-sm tracking-wide hover:shadow-lg hover:shadow-primary/20 transition-all flex items-center gap-2"
+          >
             <UserPlus className="w-4 h-4" />
             Add Staff Member
           </button>
@@ -172,6 +209,76 @@ export default function StaffPage() {
           </div>
         )}
       </div>
+
+      {/* Create Staff Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/40 backdrop-blur-sm">
+          <div className="bg-surface-container-lowest border border-outline-variant/30 rounded-2xl shadow-2xl p-6 w-full max-w-md relative animate-in fade-in zoom-in-95 duration-200">
+            <button
+              onClick={() => setIsModalOpen(false)}
+              className="absolute right-4 top-4 p-2 rounded-full text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            
+            <h2 className="text-2xl font-headline font-bold text-primary mb-1">Add New Staff</h2>
+            <p className="text-sm text-on-surface-variant mb-6">Enter the details of the new team member.</p>
+
+            <form onSubmit={handleAddStaff} className="space-y-4">
+              <div className="space-y-2">
+                <label htmlFor="name" className="block text-sm font-label font-bold text-on-surface uppercase tracking-wider">
+                  Full Name
+                </label>
+                <input
+                  id="name"
+                  type="text"
+                  required
+                  value={newStaffName}
+                  onChange={(e) => setNewStaffName(e.target.value)}
+                  placeholder="e.g. Jane Doe"
+                  className="w-full bg-surface-container px-4 py-3 rounded-xl border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary text-on-surface placeholder:text-outline outline-none transition-all"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="role" className="block text-sm font-label font-bold text-on-surface uppercase tracking-wider">
+                  Role / Position
+                </label>
+                <input
+                  id="role"
+                  type="text"
+                  required
+                  value={newStaffRole}
+                  onChange={(e) => setNewStaffRole(e.target.value)}
+                  placeholder="e.g. Customer Support rep"
+                  className="w-full bg-surface-container px-4 py-3 rounded-xl border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary text-on-surface placeholder:text-outline outline-none transition-all"
+                />
+              </div>
+
+              <div className="pt-4 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-5 py-2.5 rounded-xl font-label font-bold text-sm tracking-wide text-on-surface-variant hover:bg-surface-container transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !newStaffName.trim() || !newStaffRole.trim()}
+                  className="bg-primary text-secondary-container px-6 py-2.5 rounded-xl font-label font-bold text-sm tracking-wide hover:shadow-lg hover:shadow-primary/20 transition-all disabled:opacity-50 disabled:shadow-none flex items-center justify-center"
+                >
+                  {isSubmitting ? (
+                    <div className="w-5 h-5 border-2 border-secondary-container border-t-transparent rounded-full animate-spin"></div>
+                  ) : (
+                    "Create Staff"
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
