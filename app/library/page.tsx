@@ -1,5 +1,6 @@
 import { SlidersHorizontal, Clock, BarChart2, ArrowRight, Flower2, Activity } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 
 export default function Library() {
   return (
@@ -61,10 +62,13 @@ export default function Library() {
                     <span className="text-xs font-medium text-on-surface-variant">Difficult</span>
                   </div>
                 </div>
-                <button className="text-secondary font-bold text-sm flex items-center gap-2 group/btn">
+                <Link 
+                  href={`/session/active?name=Mr.+Henderson&role=Front+Desk+Manager&scenario=Late+Night+Check-in+Conflict&agentId=REPLACE_WITH_ELEVENLABS_AGENT_ID`}
+                  className="text-secondary font-bold text-sm flex items-center gap-2 group/btn"
+                >
                   Launch Module
                   <ArrowRight className="w-4 h-4 transition-transform group-hover/btn:translate-x-1" />
-                </button>
+                </Link>
               </div>
             </div>
           </div>
