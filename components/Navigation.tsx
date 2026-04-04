@@ -11,7 +11,8 @@ import {
   HelpCircle,
   Settings,
   ChevronDown,
-  Signal
+  Signal,
+  Users
 } from 'lucide-react';
 import Image from 'next/image';
 
@@ -101,13 +102,19 @@ export function Navigation() {
             <BookOpen className="w-5 h-5" />
             <span>Scenario Mgmt</span>
           </Link>
+          <Link href="/staff" className={`flex items-center gap-3 px-4 py-3 rounded-md transition-all font-medium text-sm ${pathname === '/staff' ? 'bg-surface text-secondary shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-low'}`}>
+            <Users className="w-5 h-5" />
+            <span>Staff Directory</span>
+          </Link>
           <Link href="/report" className={`flex items-center gap-3 px-4 py-3 rounded-md transition-all font-medium text-sm ${pathname === '/report' ? 'bg-surface text-secondary shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-low'}`}>
             <FileText className="w-5 h-5" />
             <span>Session Reports</span>
           </Link>
-          <Link href="/session" className={`flex items-center gap-3 px-4 py-3 rounded-md transition-all font-medium text-sm ${pathname === '/session' ? 'bg-surface text-secondary shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-low'}`}>
-            <Signal className="w-5 h-5" />
-            <span>Sessions</span>
+          <Link href="/session" className={`flex items-center justify-between gap-3 px-4 py-3 rounded-md transition-all font-medium text-sm ${pathname === '/session' ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-high text-primary hover:bg-primary-container'}`}>
+            <div className="flex items-center gap-3">
+              <Signal className="w-5 h-5" />
+              <span>Create Session</span>
+            </div>
           </Link>
         </nav>
         <div className="mt-auto space-y-1 pt-6 border-t border-outline-variant/15">

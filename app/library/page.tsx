@@ -1,4 +1,4 @@
-import { SlidersHorizontal, Clock, BarChart2, ArrowRight, Flower2, Activity } from 'lucide-react';
+import { SlidersHorizontal, Clock, BarChart2, ArrowRight, Flower2, Activity, Plus } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -14,7 +14,13 @@ export default function Library() {
               <h1 className="text-4xl font-extrabold text-primary font-headline tracking-tight">Scenario Library</h1>
             </div>
             <div className="flex gap-4">
-              <button className="bg-primary text-white px-6 py-3 rounded-xl flex items-center gap-2 text-sm font-medium hover:opacity-90 transition-opacity">
+              <Link href="/library/create">
+                <button className="bg-primary text-white border border-primary/20 px-6 py-3 rounded-xl flex items-center gap-2 text-sm font-bold shadow-lg shadow-primary/20 hover:scale-95 transition-transform">
+                  <Plus className="w-4 h-4" />
+                  Custom Scenario
+                </button>
+              </Link>
+              <button className="bg-surface-container text-on-surface-variant px-6 py-3 rounded-xl flex items-center gap-2 text-sm font-medium hover:bg-surface-container-high transition-colors">
                 <SlidersHorizontal className="w-4 h-4" />
                 Filter
               </button>

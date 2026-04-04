@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
+import { supabase } from '@/lib/supabase';
 
 export async function POST(req: Request) {
   try {
@@ -60,7 +61,34 @@ Do not include markdown backticks around the JSON. Extract the JSON payload dire
     });
 
     const completionText = response.text || '{}';
-    return NextResponse.json(JSON.parse(completionText));
+    const parsedData = JSON.parse(completionText);
+
+    // Save the evaluation results to Supabase
+    const { data: savedData, error: dbError } = await supabase
+      .from('evaluations')
+      .insert([
+        {
+          employee_name: name,
+          employee_role: role,
+          scenario_id: scenario,
+          transcript: transcripts,
+          grade: parsedData.grade,
+          verdict: parsedData.verdict,
+          evaluation_data: parsedData,
+        }
+      ])
+      .select()
+      .single();
+
+    if (dbError) {
+      console.error('Failed to save to Supabase:', dbError);
+      // We can still return the evaluation even if the DB save fails
+    }
+
+    // Attach the DB ID to the response so the frontend can reference it
+    const finalResponse = { ...parsedData, session_id: savedData?.id };
+
+    return NextResponse.json(finalResponse);
 
   } catch (error) {
     console.error('Error generating evaluation:', error);

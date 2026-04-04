@@ -92,7 +92,7 @@ function ReportContent() {
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-label uppercase tracking-[0.2em] text-secondary font-bold">Manager&apos;s Final Report</span>
             <span className="w-1 h-1 rounded-full bg-outline-variant"></span>
-            <span className="text-[10px] font-label uppercase tracking-[0.2em] text-on-surface-variant font-medium">Session ID: #ATM-{Math.floor(Math.random() * 9000) + 1000}</span>
+            <span className="text-[10px] font-label uppercase tracking-[0.2em] text-on-surface-variant font-medium">Session ID: #{evaluation.session_id ? `DB-${evaluation.session_id}` : `ATM-${Math.floor(Math.random() * 9000) + 1000}`}</span>
           </div>
           <h1 className="text-4xl font-headline font-extrabold text-primary tracking-tight">{scenarioTitle}</h1>
           <p className="text-on-surface-variant max-w-lg mt-2">Employee: <strong>{name}</strong> ({role}) <br/>Evaluation of premium guest interaction and SOP compliance.</p>
