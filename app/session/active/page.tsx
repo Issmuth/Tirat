@@ -15,17 +15,60 @@ function ActiveSessionContent() {
 
   const reportUrl = `/report?name=${encodeURIComponent(name)}&role=${encodeURIComponent(role)}&scenario=${encodeURIComponent(scenario)}`;
 
+  // Dynamic States
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [transcripts, setTranscripts] = useState<{ source: string; text: string }[]>([]);
+  const [balance, setBalance] = useState({ you: 35, guest: 65 });
+
   // ElevenLabs Conversational AI Integration
   const conversation = useConversation({
-    onConnect: () => console.log('Connected to ElevenLabs Agent'),
+    onConnect: () => {
+      console.log('Connected to ElevenLabs Agent');
+      setElapsedSeconds(0);
+      setTranscripts([]);
+      setBalance({ you: 50, guest: 50 });
+    },
     onDisconnect: () => console.log('Disconnected'),
-    onMessage: (msg) => console.log('Message Received:', msg),
+    onMessage: (msg: any) => {
+      console.log('Message Received:', msg);
+      
+      // Determine source and text from the ElevenLabs message object
+      const source = msg.source === 'ai' ? 'guest' : 'you';
+      const text = msg.message || msg.text || '';
+
+      if (text) {
+        setTranscripts((prev) => [...prev, { source, text }]);
+        
+        // Naive approximation for visual purposes: adjust voice balance slightly towards who is speaking
+        setBalance(prev => {
+           let newYou = source === 'you' ? Math.min(prev.you + 5, 80) : Math.max(prev.you - 5, 20);
+           return { you: newYou, guest: 100 - newYou };
+        });
+      }
+    },
     onError: (err) => console.error('Error:', err),
   });
 
   const isConnected = conversation.status === 'connected';
   const isConnecting = conversation.status === 'connecting';
   const isSpeaking = conversation.isSpeaking;
+
+  // Timer Effect
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (isConnected) {
+      interval = setInterval(() => {
+        setElapsedSeconds((prev) => prev + 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [isConnected]);
+
+  const formatTime = (totalSeconds: number) => {
+    const m = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+    const s = (totalSeconds % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  };
 
   const handleStartSession = useCallback(async () => {
     try {
@@ -117,7 +160,7 @@ function ActiveSessionContent() {
             <span className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant font-bold">Elapsed</span>
             <Clock className="w-4 h-4 text-secondary" />
           </div>
-          <div className="font-headline text-4xl font-bold tracking-tighter text-primary">08:42</div>
+          <div className="font-headline text-4xl font-bold tracking-tighter text-primary">{formatTime(elapsedSeconds)}</div>
         </div>
 
         {/* Live Metrics */}
@@ -125,34 +168,47 @@ function ActiveSessionContent() {
           <div>
             <span className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant font-bold block mb-4">Voice Balance</span>
             <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden flex">
-              <div className="h-full bg-secondary w-[35%] transition-all"></div>
-              <div className="h-full bg-primary/10 w-[65%] transition-all"></div>
+              <div className="h-full bg-secondary transition-all duration-700" style={{ width: `${balance.you}%` }}></div>
+              <div className="h-full bg-primary/10 transition-all duration-700" style={{ width: `${balance.guest}%` }}></div>
             </div>
             <div className="flex justify-between mt-2 font-label text-[9px] font-bold uppercase text-on-surface-variant">
-              <span>You (35%)</span>
-              <span>Guest (65%)</span>
+              <span>You ({balance.you}%)</span>
+              <span>Guest ({balance.guest}%)</span>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <span className="font-label text-[9px] uppercase tracking-widest text-on-surface-variant mb-1 block">Sentiment</span>
-              <div className="text-primary font-bold font-headline">Professional</div>
+              <div className="text-primary font-bold font-headline">{transcripts.length > 5 ? 'Engaged' : 'Professional'}</div>
             </div>
             <div>
               <span className="font-label text-[9px] uppercase tracking-widest text-on-surface-variant mb-1 block">Pace</span>
-              <div className="text-primary font-bold font-headline">Calm</div>
+              <div className="text-primary font-bold font-headline">{isSpeaking ? 'Active' : 'Calm'}</div>
             </div>
           </div>
         </div>
 
         {/* Integrated Transcription */}
-        <div className="p-6 rounded-2xl bg-primary/5 border border-primary/5 relative group">
+        <div className="p-6 rounded-2xl bg-primary/5 border border-primary/5 relative group h-48 flex flex-col">
           <span className="font-label text-[10px] uppercase tracking-widest text-primary font-bold block mb-4">Transcript</span>
-          <div className="space-y-4 max-h-32 overflow-hidden relative">
-            <div className="text-xs text-on-surface-variant/80 italic leading-relaxed">&quot;I&apos;m looking for a room that has a view of the garden...&quot;</div>
-            <div className="text-xs text-primary font-semibold leading-relaxed">&quot;Of course, Mr. Henderson. Our Garden Suites offer a panoramic view of the botanical courtyard...&quot;</div>
-            <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-surface to-transparent pointer-events-none"></div>
+          
+          <div className="flex-1 overflow-y-auto space-y-4 pr-2 pb-4 scrollbar-hide flex flex-col justify-end">
+            {transcripts.length === 0 ? (
+              <div className="text-xs text-on-surface-variant/80 italic leading-relaxed text-center my-auto">Waiting for conversation to begin...</div>
+            ) : (
+              transcripts.slice(-8).map((t, idx) => (
+                <div 
+                  key={idx} 
+                  className={`text-xs leading-relaxed ${t.source === 'you' ? 'text-on-surface-variant/80 italic' : 'text-primary font-semibold'}`}
+                >
+                  {t.source === 'you' ? 'You: ' : 'Guest: '} &quot;{t.text}&quot;
+                </div>
+              ))
+            )}
+            {/* Fade Out Gradient */}
+            <div className="absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-surface to-transparent pointer-events-none rounded-b-2xl"></div>
           </div>
+          
           <button className="absolute top-6 right-6 opacity-0 group-hover:opacity-100 transition-opacity">
             <Maximize2 className="w-4 h-4 text-primary" />
           </button>
