@@ -24,7 +24,7 @@ export function Navigation() {
       <>
         <nav className="fixed top-0 w-full z-50 bg-white/80 backdrop-blur-md border-b border-surface-container flex justify-between items-center px-12 py-5">
           <div className="flex items-center gap-10">
-            <span className="text-xl font-extrabold text-primary tracking-tighter font-headline">Atelier Training</span>
+            <span className="text-xl font-extrabold text-primary tracking-tighter font-headline">Tirat Training</span>
             <div className="hidden md:flex gap-8 font-headline font-semibold text-sm tracking-tight">
               <Link href="/" className="text-on-surface-variant hover:text-primary transition-colors">Dashboard</Link>
               <Link href="/library" className="text-on-surface-variant hover:text-primary transition-colors">Library</Link>
@@ -58,7 +58,7 @@ export function Navigation() {
     <>
       <nav className="fixed top-0 w-full z-50 bg-surface-container-lowest shadow-sm flex justify-between items-center px-8 py-4">
         <div className="flex items-center gap-8">
-          <span className="text-xl font-bold text-primary tracking-tighter font-headline">Atelier Training</span>
+          <span className="text-xl font-bold text-primary tracking-tighter font-headline">Tirat Training</span>
           <div className="hidden md:flex items-center bg-surface-container-low px-4 py-2 rounded-xl">
             <Search className="w-4 h-4 text-outline" />
             <input

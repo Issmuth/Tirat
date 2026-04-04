@@ -152,7 +152,7 @@ export default function Library() {
               <Activity className="w-6 h-6 text-primary" />
             </div>
             <h3 className="text-lg font-bold font-headline mb-4">Tone & Resonance Masterclass</h3>
-            <p className="text-xs text-white/70 mb-8 leading-relaxed">Practice your vocal delivery. Our AI analyzes pitch, speed, and warmth to match the Atelier brand voice standards.</p>
+            <p className="text-xs text-white/70 mb-8 leading-relaxed">Practice your vocal delivery. Our AI analyzes pitch, speed, and warmth to match the Tirat brand voice standards.</p>
             <div className="mt-auto pt-6 border-t border-white/10 flex items-center justify-between">
               <span className="text-[10px] font-bold tracking-widest uppercase">Acoustic Metrics</span>
               <div className="flex -space-x-2">

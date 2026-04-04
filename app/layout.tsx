@@ -14,7 +14,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'Atelier Training',
+  title: 'Tirat Training',
   description: 'Professional-grade hospitality service providers training tool',
 };
 

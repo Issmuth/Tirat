@@ -102,7 +102,14 @@ function ActiveSessionContent() {
     if (isConnected) {
       await conversation.endSession();
     }
-  }, [conversation, isConnected]);
+    // Save transcript to local storage before navigating
+    localStorage.setItem('Tirat_latest_transcript', JSON.stringify(transcripts));
+    
+    // Slight delay to ensure saving before routing and give the user feedback
+    setTimeout(() => {
+      window.location.href = reportUrl;
+    }, 300);
+  }, [conversation, isConnected, transcripts, reportUrl]);
 
   return (
     <main className="flex-grow flex flex-col pt-12 px-12 pb-24 items-center relative w-full min-h-screen bg-surface">
@@ -241,10 +248,10 @@ function ActiveSessionContent() {
           </button>
         )}
         <div className="w-px h-8 bg-white/10 mx-2"></div>
-        <Link href={reportUrl} className="flex flex-col items-center gap-1 px-8 py-3 text-white/60 hover:text-white transition-all rounded-full hover:bg-white/5">
+        <button onClick={handleEndSession} className="flex flex-col items-center gap-1 px-8 py-3 text-white/60 hover:text-white transition-all rounded-full hover:bg-white/5">
           <StickyNote className="w-5 h-5" />
           <span className="font-label text-[9px] uppercase tracking-widest font-bold">Review</span>
-        </Link>
+        </button>
       </div>
     </main>
   );
