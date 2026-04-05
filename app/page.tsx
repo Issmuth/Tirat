@@ -1,14 +1,17 @@
 'use client';
+import { Loader } from '@/components/Loader';
 
 import { Rocket, BarChart, Star, Eye, Lightbulb } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
+import { OnboardingMessage } from '@/components/OnboardingMessage';
 
 export default function Dashboard() {
   const [stats, setStats] = useState({
     totalEmployees: 0,
+    totalSessions: 0,
     avgGrade: 0,
     avgSOP: 0,
     avgListening: 0,
@@ -80,6 +83,7 @@ export default function Dashboard() {
 
         setStats({
           totalEmployees: employees.length,
+          totalSessions: evaluations.length,
           avgGrade,
           avgSOP,
           avgListening,
@@ -98,16 +102,31 @@ export default function Dashboard() {
     loadDashboard();
   }, []);
 
+  const getRecommendedScenario = (skillName: string) => {
+    switch(skillName) {
+      case 'Active Listening': return { title: 'Angry Guest', id: 'angry-guest' };
+      case 'Tone Matching': return { title: 'Executive Suite Check-in', id: 'executive-suite-check-in' };
+      case 'Problem Resolution': return { title: 'Overbooked Protocol', id: 'overbooked-hotel' };
+      case 'SOP Adherence': return { title: 'Late Checkout Request', id: 'late-request' };
+      default: return { title: 'General Training', id: 'general' };
+    }
+  };
+
+  const recommendedScenario = getRecommendedScenario(stats.lowestSkill.name);
+
   if (isLoading) {
     return (
-      <main className="ml-64 flex-1 p-12 bg-surface min-h-screen flex items-center justify-center">
-        <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-      </main>
+      <Loader message="Loading Dashboard" fullScreen={true} />
     );
   }
 
   return (
     <main className="ml-64 flex-1 p-12 bg-surface min-h-screen pb-24">
+      <OnboardingMessage 
+        pageKey="dashboard" 
+        title="Welcome to your Dashboard" 
+        message="Here you can monitor your entire team's progression. It aggregates real-time evaluation metrics from AI simulations to pinpoint skill gaps and identify top-performing employees instantly." 
+      />
       <div className="flex flex-col md:flex-row justify-between items-end gap-12 mb-12">
         <div className="max-w-2xl">
           <span className="font-label text-[10px] uppercase tracking-[0.2em] text-secondary font-bold mb-3 block">Welcome, Director</span>
@@ -118,7 +137,7 @@ export default function Dashboard() {
           <Link href="/session">
             <button className="bg-primary text-on-primary px-8 py-5 rounded-xl font-semibold shadow-lg shadow-primary/10 flex items-center gap-3 hover:bg-primary-container hover:text-primary transition-all active:scale-95 group">
               <Rocket className="w-5 h-5 text-secondary group-hover:text-primary" />
-              <span>Deploy Scenarios</span>
+              <span>Start Scenarios</span>
             </button>
           </Link>
         </div>
@@ -170,7 +189,7 @@ export default function Dashboard() {
               <Star className="w-8 h-8 text-secondary fill-secondary" />
             </div>
             <div className="text-6xl font-headline font-extrabold tracking-tighter">{stats.overallProficiency.toFixed(1)} <span className="text-xl font-normal text-on-primary-container tracking-normal">%</span></div>
-            <p className="text-xs mt-3 text-on-primary-container">Aggregated from {recentSessions.length} total recent scenario runs.</p>
+            <p className="text-xs mt-3 text-on-primary-container">Aggregated from {stats.totalSessions} total scenario runs.</p>
           </div>
           <div className="mt-8 pt-8 border-t border-primary-container">
             <div className="flex justify-between text-sm mb-2">
@@ -274,11 +293,11 @@ export default function Dashboard() {
                       <span className="font-headline font-bold text-sm text-primary">Managerial Prompt</span>
                   </div>
                   <p className="text-[11px] text-on-surface-variant leading-relaxed font-medium mb-4">
-                      Since the lowest team proficiency is in <strong className="text-primary">{stats.lowestSkill.name}</strong>, assigning the <strong className="text-primary">Angry Guest</strong> scenario to the bottom quartile could improve overall metrics by 12% directly.
+                      Since the lowest team proficiency is in <strong className="text-primary">{stats.lowestSkill.name}</strong>, assigning the <strong className="text-primary">{recommendedScenario.title}</strong> scenario to the bottom quartile could improve overall metrics by 12% directly.
                   </p>
-                  <Link href="/session">
+                  <Link href={`/session?scenario=${recommendedScenario.id}`}>
                     <button className="w-full bg-primary text-on-primary py-2.5 rounded-lg font-bold text-xs shadow-md shadow-primary/20 hover:bg-primary-container hover:text-primary transition-colors flex items-center justify-center gap-2">
-                      <Rocket className="w-4 h-4" /> Deploy "angry-guest" Scenario
+                      <Rocket className="w-4 h-4" /> Deploy "{recommendedScenario.id}" Scenario
                     </button>
                   </Link>
                 </div>

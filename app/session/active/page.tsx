@@ -1,6 +1,7 @@
 'use client';
+import { Loader } from '@/components/Loader';
 
-import { Clock, Maximize2, MicOff, Mic, PhoneOff, StickyNote, User, Play, Loader2, Video } from 'lucide-react';
+import { Clock, PhoneOff, User, Play, Loader2, Video, Activity, MicOff, CheckCircle, Info, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState, useRef } from 'react';
@@ -9,16 +10,16 @@ import { useConversation, ConversationProvider } from '@elevenlabs/react';
 function ActiveSessionContent() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const transcriptContainerRef = useRef<HTMLDivElement>(null);
 
   const searchParams = useSearchParams();
   const name = searchParams.get('name') || 'Unknown Trainee';
   const role = searchParams.get('role') || 'Unknown Role';
   const scenario = searchParams.get('scenario') || 'Unknown Scenario';
-  const agentId = searchParams.get('agentId') || '';
+    const employeeId = searchParams.get('id') || '';
+    const agentId = searchParams.get('agentId') || '';
 
-  const reportUrl = `/report?name=${encodeURIComponent(name)}&role=${encodeURIComponent(role)}&scenario=${encodeURIComponent(scenario)}`;
-
-  // Dynamic States
+    const reportUrl = `/evaluate?id=${encodeURIComponent(employeeId)}&name=${encodeURIComponent(name)}&role=${encodeURIComponent(role)}&scenario=${encodeURIComponent(scenario)}`;
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [transcripts, setTranscripts] = useState<{ source: string; text: string }[]>([]);
   const [balance, setBalance] = useState({ you: 35, guest: 65 });
@@ -69,6 +70,34 @@ function ActiveSessionContent() {
     return () => clearInterval(interval);
   }, [isConnected]);
 
+  // Auto-scroll Transcript
+  useEffect(() => {
+    if (transcriptContainerRef.current) {
+      transcriptContainerRef.current.scrollTop = transcriptContainerRef.current.scrollHeight;
+    }
+  }, [transcripts]);
+
+  // Automatically request full screen upon entering the page
+  useEffect(() => {
+    const enterFullScreen = async () => {
+      try {
+        if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+        }
+      } catch (err) {
+        console.warn('Auto-fullscreen failed (likely due to browser gesture policy):', err);
+      }
+    };
+    enterFullScreen();
+
+    // Optional: exit full screen if the user manually navigates away using browser controls
+    return () => {
+      // We don't forcefully exit on unmount here because they might just be refreshing, 
+      // but if you want to ensure it closes on unmount, you can add it. 
+      // Handled primarily in handleEndSession.
+    };
+  }, []);
+
   const formatTime = (totalSeconds: number) => {
     const m = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
     const s = (totalSeconds % 60).toString().padStart(2, '0');
@@ -104,6 +133,9 @@ function ActiveSessionContent() {
       
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        videoRef.current.onloadedmetadata = () => {
+          videoRef.current?.play().catch(console.error);
+        };
         setIsVideoActive(true);
       }
 
@@ -131,6 +163,11 @@ function ActiveSessionContent() {
   }, [conversation, name, role, scenario]);
 
   const handleEndSession = useCallback(async () => {
+    // Attempt to securely exit full screen mode
+    if (document.exitFullscreen && document.fullscreenElement) {
+      document.exitFullscreen().catch(err => console.warn('Exit fullscreen failed:', err));
+    }
+
     if (isConnected) {
       await conversation.endSession();
     }
@@ -152,177 +189,223 @@ function ActiveSessionContent() {
   }, [conversation, isConnected, transcripts, frames, reportUrl]);
 
   return (
-    <main className="flex-grow flex flex-col pt-12 px-12 pb-24 items-center relative w-full min-h-screen bg-surface">     
-      {/* Trainee Info Overlay (Top Left) */}
-      <div className="absolute left-12 top-24 z-40 flex flex-col gap-6">
-        <div className="glass-panel p-4 rounded-2xl border border-outline-variant/15 flex items-center gap-4">
-          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-            <User className="w-5 h-5 text-primary" />        
+    <main className="flex-grow flex flex-col p-8 items-center justify-between w-full h-[calc(100dvh-4rem)] bg-surface overflow-hidden relative">     
+      <style>{`
+        @keyframes pulse-bar {
+          0% { transform: scaleY(0.3); opacity: 0.5; }
+          100% { transform: scaleY(1.3); opacity: 1; filter: brightness(1.2); }
+        }
+      `}</style>
+      
+      {/* Top Header Information Space */}
+      <div className={`w-full h-full max-w-[1600px] flex items-stretch justify-between gap-8 z-10 mt-4 transition-all duration-500 ${!isConnected && !isConnecting && !isVideoActive ? 'opacity-0 blur-md pointer-events-none' : 'opacity-100 blur-0'}`}>
+        
+        {/* Left Side: Trainee Info, Transcript & Video */}
+        <div className="flex flex-col gap-6 w-full max-w-sm h-full pb-20">
+          <div className="glass-panel p-4 rounded-2xl border border-outline-variant/30 flex items-center gap-4 bg-surface-container-lowest/80 backdrop-blur-md shadow-sm shrink-0">
+            <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center shadow-inner shrink-0">
+              <User className="w-5 h-5 text-on-primary" />        
+            </div>
+            <div className="min-w-0">
+              <p className="font-headline font-bold text-on-surface text-sm truncate">{name}</p>
+              <p className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant font-semibold truncate">{role}</p>
+            </div>
           </div>
-          <div>
-            <p className="font-headline font-bold text-primary text-sm">{name}</p>
-            <p className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant">{role}</p>
-          </div>
-        </div>
 
-        {/* Video Feed Preview */}
-        <div className="glass-panel p-2 rounded-2xl border border-outline-variant/15 w-64 overflow-hidden relative shadow-lg shadow-surface-container-highest">
-          <div className="aspect-video bg-surface-container-lowest rounded-xl overflow-hidden relative flex items-center justify-center">
-            <video 
-              ref={videoRef} 
-              autoPlay 
-              playsInline 
-              muted 
-              className={`w-full h-full object-cover transition-opacity duration-500 hover:scale-105 active:scale-95 ${isVideoActive ? 'opacity-100' : 'opacity-0'}`} 
-            />
-            {!isVideoActive && (
-              <div className="absolute flex flex-col items-center justify-center text-on-surface-variant/50">
-                <Video className="w-8 h-8 mb-2 opacity-50" />
-                <span className="text-[10px] font-label uppercase tracking-widest font-bold">Camera Off</span>
+          {/* Moved Live Transcript to the Left Side Panel */}
+          <div className="glass-panel p-6 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest/80 backdrop-blur-md shadow-sm flex-1 flex flex-col relative group min-h-0 overflow-hidden h-full">
+             <div className="flex items-center justify-between mb-3 border-b border-outline-variant/20 pb-3 shrink-0">
+               <span className="font-label text-[10px] uppercase tracking-widest text-primary font-bold">Live Transcript</span>
+               <Activity className="w-4 h-4 text-secondary animate-pulse" />
+             </div>
+             <div ref={transcriptContainerRef} className="flex-1 overflow-y-auto space-y-3 scrollbar-hide flex flex-col pr-2 overflow-x-hidden pb-8 scroll-smooth">
+              {transcripts.length === 0 ? (
+                <div className="text-xs text-on-surface-variant italic text-center my-auto flex h-full items-center justify-center">Awaiting voice input...</div>
+              ) : (
+                transcripts.map((t, idx) => (
+                  <div 
+                    key={idx} 
+                    className={`text-xs leading-relaxed px-4 py-2.5 rounded-2xl w-fit max-w-[90%] shadow-sm ${t.source === 'you' ? 'bg-surface-container text-on-surface self-end rounded-tr-sm' : 'bg-primary/10 text-primary font-semibold self-start rounded-tl-sm'}`}
+                  >
+                    {t.text}
+                  </div>
+                ))
+              )}
+             </div>
+             {/* Fade Out Gradient */}
+             <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-surface-container-lowest to-transparent pointer-events-none rounded-b-2xl"></div>
+          </div>
+
+          {/* Video Feed Preview */}
+          <div className="glass-panel p-2 rounded-2xl border border-outline-variant/30 overflow-hidden relative shadow-md bg-surface-container-lowest/80 backdrop-blur-md shrink-0">
+            <div className="aspect-video bg-surface-container-highest rounded-xl overflow-hidden relative flex items-center justify-center">
+              <video 
+                ref={videoRef} 
+                autoPlay 
+                playsInline 
+                muted 
+                className={`w-full h-full object-cover transition-opacity duration-500 ${isVideoActive ? 'opacity-100' : 'opacity-0'}`} 
+              />
+              {!isVideoActive && (
+                <div className="absolute flex flex-col items-center justify-center text-on-surface-variant/70">
+                  <Video className="w-8 h-8 mb-2 opacity-50" />
+                  <span className="text-[10px] font-label uppercase tracking-widest font-bold">Camera Off</span>
+                </div>
+              )}
+            </div>
+            
+            {/* Active recording indicator */}
+            {isVideoActive && (
+              <div className="absolute top-4 right-4 flex items-center gap-2 bg-on-surface/80 backdrop-blur-md px-2 py-1 rounded-full shadow-sm">
+                <div className="w-1.5 h-1.5 rounded-full bg-error animate-pulse"></div>
+                <span className="text-[8px] font-bold text-surface uppercase tracking-widest">Rec</span>
               </div>
             )}
           </div>
           
-          {/* Active recording indicator */}
-          {isVideoActive && (
-            <div className="absolute top-4 right-4 flex items-center gap-2 bg-black/50 backdrop-blur-md px-2 py-1 rounded-full">
-              <div className="w-1.5 h-1.5 rounded-full bg-error animate-pulse"></div>
-              <span className="text-[8px] font-bold text-white uppercase tracking-widest">Rec</span>
-            </div>
-          )}
+          {/* Hidden canvas for capturing frames */}
+          <canvas ref={canvasRef} className="hidden" />
         </div>
-        
-        {/* Hidden canvas for capturing frames */}
-        <canvas ref={canvasRef} className="hidden" />
+
+        {/* Right Side: Elapsed & Live Metrics */}
+        <div className="flex flex-col gap-6 w-full max-w-sm h-full pb-20">
+          {/* Elapsed Time */}
+          <div className="glass-panel p-6 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest/80 backdrop-blur-md shadow-sm">
+            <div className="flex justify-between items-center mb-1">
+              <span className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant font-bold">Elapsed Time</span>
+              <Clock className="w-4 h-4 text-secondary" />
+            </div>
+            <div className="font-headline text-4xl font-extrabold tracking-tighter text-primary">{formatTime(elapsedSeconds)}</div>
+          </div>
+
+          {/* Live Metrics */}
+          <div className="glass-panel p-6 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest/80 backdrop-blur-md shadow-sm space-y-6">
+            <div>
+              <span className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant font-bold block mb-4">Voice Balance</span>
+              <div className="h-1.5 w-full bg-surface-container-highest rounded-full overflow-hidden flex">
+                <div className="h-full bg-secondary transition-all duration-700" style={{ width: `${balance.you}%` }}></div>
+                <div className="h-full bg-primary transition-all duration-700" style={{ width: `${balance.guest}%` }}></div>
+              </div>
+              <div className="flex justify-between mt-2 font-label text-[9px] font-bold uppercase text-on-surface-variant">
+                <span>You ({balance.you}%)</span>
+                <span>Guest ({balance.guest}%)</span>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <span className="font-label text-[9px] uppercase tracking-widest text-on-surface-variant mb-1 block">Sentiment</span>
+                <div className="text-secondary font-bold font-headline">{transcripts.length > 5 ? 'Engaged' : 'Professional'}</div>
+              </div>
+              <div>
+                <span className="font-label text-[9px] uppercase tracking-widest text-on-surface-variant mb-1 block">Pace</span>
+                <div className="text-secondary font-bold font-headline">{isSpeaking ? 'Active' : 'Calm'}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
 
+      {/* Center Visualization Focus Space */}
+      <div className="absolute top-[45%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-0 w-full pointer-events-none">
+        
+        {/* Pre-Session Briefing Overlay */}
+        {!isConnected && !isConnecting && !isVideoActive && (
+          <div className="pointer-events-auto w-full max-w-xl bg-surface-container-lowest/90 backdrop-blur-xl rounded-3xl shadow-2xl border border-outline-variant/30 p-8 flex flex-col gap-6 animate-in fade-in zoom-in-95 duration-500 z-50 mb-12">
+            <div className="flex items-center gap-4 border-b border-outline-variant/20 pb-4">
+              <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                <Info className="w-6 h-6 text-primary" />
+              </div>
+              <div className="flex-1">
+                <h3 className="font-headline text-2xl font-bold text-on-surface">Session Briefing</h3>
+                <p className="text-sm font-medium text-on-surface-variant">Review these parameters before starting.</p>
+              </div>
+            </div>
 
-      {/* Central Visualization Section */}
-      <div className="flex flex-col items-center justify-center flex-grow mt-20">
-        <div className={`relative w-80 h-80 rounded-full bg-white orb-glow flex items-center justify-center border border-outline-variant/20 transition-all duration-500 ${isSpeaking ? 'scale-105 shadow-primary/20 shadow-2xl' : ''}`}>
-          {/* Visualization Waves */}
-          {isConnected && (
-            <div className="absolute inset-8 rounded-full bg-primary/5 animate-pulse"></div>
-          )}
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 bg-surface-container-low p-4 rounded-xl border border-outline-variant/20">
+                <CheckCircle className="w-5 h-5 text-secondary shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-bold text-on-surface mb-1">Scenario: {scenario === 'Unknown Scenario' ? 'Guest Evaluation' : scenario}</p>
+                  <p className="text-[13px] text-on-surface-variant leading-relaxed">The AI Agent will initiate the conversation once ready. Wait for it to prompt you, then say <strong className="text-on-surface">"Start"</strong> or <strong className="text-on-surface">"Begin"</strong> to officially kick off the roleplay.</p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 bg-surface-container-low p-4 rounded-xl border border-outline-variant/20">
+                <Video className="w-5 h-5 text-secondary shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-bold text-on-surface mb-1">Camera & Mic Required</p>
+                  <p className="text-[13px] text-on-surface-variant leading-relaxed">Ensure you are sitting in a quiet, well-lit environment. Your camera will capture periodic frames for visual sentiment evaluation alongside your voice.</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 mt-2 px-4">
+              <ShieldAlert className="w-4 h-4 text-error shrink-0 mt-0.5" />
+              <p className="text-xs text-on-surface-variant/80 leading-relaxed">Clicking "Start Session" below will request your browser's permissions before connecting your credentials to our live evaluation server.</p>
+            </div>
+          </div>
+        )}
+
+        {/* Visualizer UI (Hidden during brief) */}
+        {(isConnected || isConnecting || isVideoActive) && (
+          <div className={`relative w-[360px] h-[360px] rounded-full bg-surface-container-lowest flex items-center justify-center border-[8px] border-surface-container-highest transition-all duration-700 mb-8 mx-auto shadow-2xl pointer-events-auto ${isSpeaking ? 'scale-105 shadow-primary/20 ring-8 ring-primary/5' : ''} ${isConnected ? 'ring-4 ring-secondary/10' : ''}`}>
           {isConnected ? (
-            <div className="z-10 flex items-end gap-2 h-20">
-              <div className={`w-2 h-10 bg-primary rounded-full opacity-40 transition-all duration-300 ${isSpeaking ? 'animate-bounce' : ''}`}></div>
-              <div className={`w-2 h-16 bg-primary rounded-full opacity-60 transition-all duration-300 ${isSpeaking ? 'animate-bounce delay-75' : ''}`}></div>
-              <div className={`w-2 h-12 bg-primary rounded-full opacity-50 transition-all duration-300 ${isSpeaking ? 'animate-bounce delay-150' : ''}`}></div>
-              <div className={`w-2 h-20 bg-secondary rounded-full transition-all duration-300 ${isSpeaking ? 'animate-bounce delay-100' : ''}`}></div>
-              <div className={`w-2 h-14 bg-primary rounded-full opacity-50 transition-all duration-300 ${isSpeaking ? 'animate-bounce delay-75' : ''}`}></div>
-              <div className={`w-2 h-18 bg-primary rounded-full opacity-60 transition-all duration-300 ${isSpeaking ? 'animate-bounce delay-150' : ''}`}></div>
-              <div className={`w-2 h-10 bg-primary rounded-full opacity-40 transition-all duration-300 ${isSpeaking ? 'animate-bounce' : ''}`}></div>
+            <div className="z-10 flex items-center justify-center gap-2 h-32 w-full px-10">
+              {Array.from({ length: 24 }).map((_, i) => {
+                const isCenter = i > 6 && i < 17;
+                const minHeight = isSpeaking ? (isCenter ? 40 : 20) + Math.random() * 50 : 12 + Math.random() * 8;
+                const animSpeed = isSpeaking ? 0.3 + Math.random() * 0.4 : 2;
+                return (
+                  <div
+                    key={i}
+                    className="w-2 rounded-full bg-primary transition-all duration-300"
+                    style={{
+                      height: `${minHeight}px`,
+                      animation: isSpeaking || isConnected ? `pulse-bar ${animSpeed}s ease-in-out infinite alternate` : 'none',
+                      animationDelay: `${Math.random()}s`,
+                    }}
+                  />
+                );
+              })}
             </div>
           ) : (
-            <div className="z-10 text-primary opacity-60">
-              <MicOff className="w-12 h-12 mb-2 mx-auto" />
+            <div className="z-10 text-on-surface-variant/40 flex flex-col items-center">
+              <MicOff className="w-12 h-12 mb-3" />
             </div>
           )}
           
           {/* Status Label */}
-          <div className="absolute -bottom-16 text-center">
-            <h2 className="font-headline text-3xl font-bold text-primary tracking-tight">Guest AI</h2>
-            <p className="font-label text-xs uppercase tracking-[0.2em] text-on-surface-variant opacity-60 font-medium mt-1">
-              {!isConnected && !isConnecting ? 'Ready to Start' : isConnecting ? 'Connecting...' : isSpeaking ? 'Guest Speaking...' : 'Listening...'}
+          <div className="absolute -bottom-16 text-center w-[200%]">
+            <h2 className="font-headline text-3xl font-extrabold text-on-surface tracking-tight bg-surface-container-lowest/80 backdrop-blur-sm inline-block px-6 py-2 rounded-full shadow-sm">{scenario === 'Unknown Scenario' ? 'Guest AI' : scenario}</h2>
+            <p className={`font-label text-[10px] uppercase tracking-[0.2em] font-bold mt-3 transition-colors ${isConnected ? 'text-secondary' : 'text-on-surface-variant'}`}>
+              {!isConnected && !isConnecting ? 'Ready to Start Session' : isConnecting ? 'Connecting to Agent...' : isSpeaking ? 'Guest Speaking...' : 'Listening...'}
             </p>
           </div>
         </div>
+        )}
       </div>
 
-      {/* Minimal Metrics Overlay (Right Aligned) */}
-      <div className="absolute right-12 top-1/2 -translate-y-1/2 w-80 space-y-6">
-        {/* Elapsed Time */}
-        <div className="glass-panel p-6 rounded-2xl border border-outline-variant/15">
-          <div className="flex justify-between items-center mb-1">
-            <span className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant font-bold">Elapsed</span>
-            <Clock className="w-4 h-4 text-secondary" />
-          </div>
-          <div className="font-headline text-4xl font-bold tracking-tighter text-primary">{formatTime(elapsedSeconds)}</div>
-        </div>
-
-        {/* Live Metrics */}
-        <div className="glass-panel p-6 rounded-2xl border border-outline-variant/15 space-y-6">
-          <div>
-            <span className="font-label text-[10px] uppercase tracking-widest text-on-surface-variant font-bold block mb-4">Voice Balance</span>
-            <div className="h-1.5 w-full bg-surface-container rounded-full overflow-hidden flex">
-              <div className="h-full bg-secondary transition-all duration-700" style={{ width: `${balance.you}%` }}></div>
-              <div className="h-full bg-primary/10 transition-all duration-700" style={{ width: `${balance.guest}%` }}></div>
-            </div>
-            <div className="flex justify-between mt-2 font-label text-[9px] font-bold uppercase text-on-surface-variant">
-              <span>You ({balance.you}%)</span>
-              <span>Guest ({balance.guest}%)</span>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <span className="font-label text-[9px] uppercase tracking-widest text-on-surface-variant mb-1 block">Sentiment</span>
-              <div className="text-primary font-bold font-headline">{transcripts.length > 5 ? 'Engaged' : 'Professional'}</div>
-            </div>
-            <div>
-              <span className="font-label text-[9px] uppercase tracking-widest text-on-surface-variant mb-1 block">Pace</span>
-              <div className="text-primary font-bold font-headline">{isSpeaking ? 'Active' : 'Calm'}</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Integrated Transcription */}
-        <div className="p-6 rounded-2xl bg-primary/5 border border-primary/5 relative group h-48 flex flex-col">
-          <span className="font-label text-[10px] uppercase tracking-widest text-primary font-bold block mb-4">Transcript</span>
-          
-          <div className="flex-1 overflow-y-auto space-y-4 pr-2 pb-4 scrollbar-hide flex flex-col justify-end">
-            {transcripts.length === 0 ? (
-              <div className="text-xs text-on-surface-variant/80 italic leading-relaxed text-center my-auto">Waiting for conversation to begin...</div>
-            ) : (
-              transcripts.slice(-8).map((t, idx) => (
-                <div 
-                  key={idx} 
-                  className={`text-xs leading-relaxed ${t.source === 'you' ? 'text-on-surface-variant/80 italic' : 'text-primary font-semibold'}`}
-                >
-                  {t.source === 'you' ? 'You: ' : 'Guest: '} &quot;{t.text}&quot;
-                </div>
-              ))
-            )}
-            {/* Fade Out Gradient */}
-            <div className="absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-surface to-transparent pointer-events-none rounded-b-2xl"></div>
-          </div>
-          
-          <button className="absolute top-6 right-6 opacity-0 group-hover:opacity-100 transition-opacity">
-            <Maximize2 className="w-4 h-4 text-primary" />
-          </button>
-        </div>
-      </div>
-
-      {/* Controls Dock (Subtle Bottom Bar) */}
-      <div className="fixed bottom-10 left-1/2 -translate-x-1/2 flex items-center bg-primary/95 backdrop-blur-xl px-1 py-1 rounded-full shadow-2xl shadow-primary/20 z-50">
-        <button className="flex flex-col items-center gap-1 px-8 py-3 text-white/60 hover:text-white transition-all rounded-full hover:bg-white/5">
-          <MicOff className="w-5 h-5" />
-          <span className="font-label text-[9px] uppercase tracking-widest font-bold">Mute</span>
-        </button>
-        <div className="w-px h-8 bg-white/10 mx-2"></div>
+      {/* Controls Dock */}
+      <div className="fixed bottom-8 left-1/2 -translate-x-1/2 flex items-center bg-inverse-surface backdrop-blur-xl p-2 rounded-full shadow-2xl z-50 border border-white/10">
         {isConnected || isConnecting ? (
           <button 
             onClick={handleEndSession}
             disabled={isConnecting}
-            className="group flex items-center gap-3 px-10 py-4 bg-secondary text-white rounded-full hover:bg-secondary/90 transition-all shadow-lg shadow-secondary/10"
+            className="group flex flex-row items-center gap-3 px-12 py-4 bg-error text-white rounded-full hover:bg-error/90 transition-all shadow-md min-w-[240px] justify-center"
           >
             {isConnecting ? <Loader2 className="w-5 h-5 fill-current animate-spin" /> : <PhoneOff className="w-5 h-5 fill-current" />}
-            <span className="font-headline font-bold text-sm">{isConnecting ? 'Connecting...' : 'End Call'}</span>
+            <span className="font-headline font-bold text-sm tracking-wide">{isConnecting ? 'Connecting...' : 'End Session'}</span>
           </button>
         ) : (
           <button 
             onClick={handleStartSession}
-            className="group flex items-center gap-3 px-10 py-4 bg-primary text-white rounded-full hover:bg-primary/90 transition-all shadow-lg shadow-primary/10"
+            className="group flex flex-row items-center gap-3 px-12 py-4 bg-primary text-on-primary rounded-full hover:bg-primary/95 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-primary/20 min-w-[240px] justify-center"
           >
             <Play className="w-5 h-5 fill-current" />
-            <span className="font-headline font-bold text-sm">Start Session</span>
+            <span className="font-headline font-bold text-sm tracking-wide">Start Session</span>
           </button>
         )}
-        <div className="w-px h-8 bg-white/10 mx-2"></div>
-        <button onClick={handleEndSession} className="flex flex-col items-center gap-1 px-8 py-3 text-white/60 hover:text-white transition-all rounded-full hover:bg-white/5">
-          <StickyNote className="w-5 h-5" />
-          <span className="font-label text-[9px] uppercase tracking-widest font-bold">Review</span>
-        </button>
       </div>
     </main>
   );
@@ -330,7 +413,7 @@ function ActiveSessionContent() {
 
 export default function ActiveSession() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-surface flex items-center justify-center">Loading...</div>}>
+    <Suspense fallback={<Loader message="Loading Session" fullScreen={true} />}>
       <ConversationProvider>
         <ActiveSessionContent />
       </ConversationProvider>

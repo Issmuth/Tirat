@@ -1,8 +1,70 @@
-import { SlidersHorizontal, Clock, BarChart2, ArrowRight, Flower2, Activity, Plus } from 'lucide-react';
-import Image from 'next/image';
+'use client';
+import { Loader } from '@/components/Loader';
+
+import { SlidersHorizontal, Clock, ArrowRight, Play, Plus, Star } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase';
+
+type Scenario = {
+  id: string;
+  scenario_key: string;
+  title: string;
+  description: string;
+  difficulty: string;
+  duration: string;
+  created_at: string;
+};
 
 export default function Library() {
+  const [scenarios, setScenarios] = useState<Scenario[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [filter, setFilter] = useState('All Scenarios');
+
+  const getCategoryMatch = (scenario: Scenario, targetFilter: string) => {
+    if (targetFilter === 'All Scenarios') return true;
+    const text = (`${scenario.title} ${scenario.description}`).toLowerCase();
+    
+    switch (targetFilter) {
+      case 'SOP & Compliance':
+        return /sop|compliance|policy|rule|procedure|standard|regulation|manual|safety|check-in|check-out/i.test(text);
+      case 'Soft Skills':
+        return /soft|communication|empathy|listen|apologize|greet|service|smile|welcome|friend|patient/i.test(text);
+      case 'De-escalation':
+        return /escalat|angry|upset|yell|frustrat|calm|conflict|difficult|guest|complain/i.test(text);
+      case 'Revenue Optimization':
+        return /revenue|upsell|upgrade|sale|loyalty|promot|pitch|offer/i.test(text);
+      default:
+        return true;
+    }
+  };
+
+  const filteredScenarios = scenarios.filter(s => getCategoryMatch(s, filter));
+
+  useEffect(() => {
+    async function fetchScenarios() {
+      const { data, error } = await supabase
+        .from('scenarios')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Error fetching scenarios:', error);
+      } else if (data) {
+        const sortedData = [...data].sort((a, b) => {
+          const aIsAngry = (a.scenario_key || a.id) === 'angry-guest';
+          const bIsAngry = (b.scenario_key || b.id) === 'angry-guest';
+          return aIsAngry === bIsAngry ? 0 : aIsAngry ? -1 : 1;
+        });
+        setScenarios(sortedData);
+      }
+
+      setIsLoading(false);
+    }
+
+    fetchScenarios();
+  }, []);
+
   return (
     <main className="flex-1 ml-64 bg-surface min-h-screen p-12">
       <div className="max-w-7xl mx-auto">
@@ -28,147 +90,84 @@ export default function Library() {
           </div>
           {/* Category Pills */}
           <div className="flex flex-wrap gap-3">
-            <button className="bg-secondary-container text-on-secondary-container px-5 py-2 rounded-full text-xs font-bold tracking-wide uppercase shadow-sm">All Scenarios</button>
-            <button className="bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high px-5 py-2 rounded-full text-xs font-bold tracking-wide uppercase transition-colors">SOP & Compliance</button>
-            <button className="bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high px-5 py-2 rounded-full text-xs font-bold tracking-wide uppercase transition-colors">Soft Skills</button>
-            <button className="bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high px-5 py-2 rounded-full text-xs font-bold tracking-wide uppercase transition-colors">De-escalation</button>
-            <button className="bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high px-5 py-2 rounded-full text-xs font-bold tracking-wide uppercase transition-colors">Revenue Optimization</button>
-            <button className="bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high px-5 py-2 rounded-full text-xs font-bold tracking-wide uppercase transition-colors">Acoustic Metrics</button>
+            {['All Scenarios', 'SOP & Compliance', 'Soft Skills', 'De-escalation', 'Revenue Optimization'].map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setFilter(cat)}
+                className={`px-5 py-2 rounded-full text-xs font-bold tracking-wide uppercase transition-colors ${
+                  filter === cat
+                    ? 'bg-secondary-container text-on-secondary-container shadow-sm'
+                    : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
           </div>
         </header>
 
-        {/* Bento Grid Layout */}
-        <div className="grid grid-cols-1 md:grid-cols-6 lg:grid-cols-12 gap-8">
-          {/* Card 1: Large Featured */}
-          <div className="md:col-span-6 lg:col-span-8 group bg-surface-container-lowest rounded-xl overflow-hidden shadow-sm hover:shadow-xl hover:shadow-primary/5 transition-all flex flex-col">
-            <div className="h-64 relative overflow-hidden">
-              <Image src="https://picsum.photos/seed/hotel/800/400" alt="Hotel Lobby" fill className="object-cover transition-transform duration-700 group-hover:scale-105" />
-              <div className="absolute top-6 left-6 flex gap-2">
-                <span className="bg-primary/80 backdrop-blur-md text-white text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-widest">De-escalation</span>
-                <span className="bg-secondary/90 backdrop-blur-md text-on-secondary text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-widest">Expert Mode</span>
-              </div>
-            </div>
-            <div className="p-8 flex flex-col flex-1">
-              <div className="flex justify-between items-start mb-4">
-                <h3 className="text-2xl font-bold text-primary font-headline">Late Night Check-in Conflict</h3>
-                <div className="text-right">
-                  <p className="text-[10px] text-on-surface-variant uppercase font-bold tracking-widest mb-1">Last Score</p>
-                  <p className="text-xl font-bold text-secondary">92%</p>
+        {isLoading ? (
+          <Loader message="Loading Scenarios" />
+        ) : filteredScenarios.length === 0 ? (
+          <div className="text-center p-12 bg-surface-container-lowest rounded-2xl border-2 border-dashed border-outline-variant/30 flex flex-col items-center">
+            <h3 className="text-lg font-headline font-bold text-on-surface mb-2">
+              {scenarios.length === 0 ? 'No Scenarios Available' : 'No Scenarios Found'}
+            </h3>
+            <p className="text-on-surface-variant mb-6 text-sm max-w-sm">
+              {scenarios.length === 0 
+                ? 'Create a custom evaluation scenario to start training your staff.' 
+                : 'No scenarios match the selected category filter.'}
+            </p>
+            <Link href="/library/create">
+              <button className="bg-primary text-white border border-primary/20 px-6 py-3 rounded-xl flex items-center gap-2 text-sm font-bold shadow-lg shadow-primary/20 hover:scale-95 transition-transform">
+                <Plus className="w-4 h-4" />
+                Custom Scenario
+              </button>
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredScenarios.map((scenario) => {
+              const isRecommended = (scenario.scenario_key || scenario.id) === 'angry-guest';
+              return (
+              <div key={scenario.id} className={`bg-surface-container-lowest border-2 rounded-xl p-8 shadow-sm hover:shadow-xl hover:shadow-primary/5 transition-all flex flex-col relative overflow-hidden ${isRecommended ? 'border-primary/50' : 'border-outline-variant/20 hover:border-primary/50'}`}>
+                
+                {isRecommended && (
+                  <div className="absolute top-0 right-0 w-16 h-16 bg-primary transform translate-x-8 -translate-y-8 rotate-45 flex items-end justify-center pb-2">
+                    <Star className="w-4 h-4 text-white -rotate-45" />
+                  </div>
+                )}
+
+                <div className="mb-6 flex justify-between items-start">
+                  <div className="pr-6">
+                    <span className="text-[10px] font-bold text-secondary uppercase tracking-[0.15em] mb-2 block">Scenario Module</span>
+                    <h3 className="text-xl font-bold text-primary font-headline leading-tight">{scenario.title}</h3>
+                  </div>
                 </div>
-              </div>
-              <p className="text-on-surface-variant text-sm mb-8 max-w-lg leading-relaxed">Navigate a high-stakes encounter with a VVIP guest arriving after a 12-hour flight delay. Focus on empathy triggers and policy flexibility.</p>
-              <div className="mt-auto flex items-center justify-between border-t border-outline-variant/15 pt-6">
-                <div className="flex gap-6">
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-secondary" />
-                    <span className="text-xs font-medium text-on-surface-variant">12 Mins</span>
+                
+                <p className="text-sm text-on-surface-variant leading-relaxed mb-8 flex-1">
+                  {scenario.description}
+                </p>
+                
+                <div className="flex items-center gap-4 mt-auto border-t border-outline-variant/20 pt-6 pb-6">
+                  <div className="flex items-center gap-1.5 bg-surface-container px-2.5 py-1.5 rounded-lg">
+                    <Clock className="w-3.5 h-3.5 text-secondary" />
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">{scenario.duration}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <BarChart2 className="w-4 h-4 text-secondary" />
-                    <span className="text-xs font-medium text-on-surface-variant">Difficult</span>
+                    <span className={`text-[10px] px-2.5 py-1.5 rounded-lg uppercase tracking-widest font-bold ${scenario.difficulty === 'Hard' ? 'bg-error/10 text-error' : scenario.difficulty === 'Medium' ? 'bg-yellow-500/10 text-yellow-600' : 'bg-secondary/10 text-secondary'}`}>
+                      {scenario.difficulty}
+                    </span>
                   </div>
                 </div>
-                <Link 
-                  href={`/session/active?name=Mr.+Henderson&role=Front+Desk+Manager&scenario=Late+Night+Check-in+Conflict&agentId=REPLACE_WITH_ELEVENLABS_AGENT_ID`}
-                  className="text-secondary font-bold text-sm flex items-center gap-2 group/btn"
-                >
-                  Launch Module
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover/btn:translate-x-1" />
+
+                  <Link href={`/session?scenario=${scenario.scenario_key || scenario.id}`} className="w-full bg-primary/10 text-primary font-bold py-3 rounded-xl text-sm hover:bg-primary hover:text-white transition-colors flex justify-center items-center gap-2">
+                  <Play className="w-4 h-4" fill="currentColor" /> Start Scenario
                 </Link>
               </div>
-            </div>
+            )})}
           </div>
-
-          {/* Card 2: Small Grid Item */}
-          <div className="md:col-span-3 lg:col-span-4 bg-surface-container-lowest rounded-xl p-8 shadow-sm hover:shadow-xl hover:shadow-primary/5 transition-all flex flex-col">
-            <div className="mb-6">
-              <span className="text-[10px] font-bold text-secondary uppercase tracking-[0.15em] mb-3 block">Revenue Optimization</span>
-              <h3 className="text-lg font-bold text-primary font-headline leading-tight">Upselling a Spa Package</h3>
-            </div>
-            <div className="flex items-center gap-4 mb-6">
-              <div className="w-12 h-12 rounded-lg bg-surface-container-low flex items-center justify-center">
-                <Flower2 className="w-6 h-6 text-primary" />
-              </div>
-              <div>
-                <p className="text-xs text-on-surface-variant">Completion Time</p>
-                <p className="text-sm font-bold text-primary">8 Mins</p>
-              </div>
-            </div>
-            <div className="bg-surface-container-low p-4 rounded-lg mb-8">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-[10px] font-bold text-on-surface-variant uppercase">Proficiency</span>
-                <span className="text-[10px] font-bold text-primary">78%</span>
-              </div>
-              <div className="h-1 w-full bg-outline-variant/20 rounded-full overflow-hidden">
-                <div className="h-full bg-secondary w-[78%]"></div>
-              </div>
-            </div>
-            <button className="mt-auto w-full border border-outline-variant/30 text-primary font-bold py-3 rounded-lg text-sm hover:bg-surface-container-low transition-colors">Resume Practice</button>
-          </div>
-
-          {/* Card 3: Small Grid Item */}
-          <div className="md:col-span-3 lg:col-span-4 bg-surface-container-lowest rounded-xl p-8 shadow-sm hover:shadow-xl hover:shadow-primary/5 transition-all flex flex-col">
-            <div className="mb-6">
-              <span className="text-[10px] font-bold text-secondary uppercase tracking-[0.15em] mb-3 block">Soft Skills</span>
-              <h3 className="text-lg font-bold text-primary font-headline leading-tight">The Art of Concierge Greeting</h3>
-            </div>
-            <div className="space-y-4 mb-8">
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-on-surface-variant">Difficulty</span>
-                <span className="font-bold text-green-600">Beginner</span>
-              </div>
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-on-surface-variant">Duration</span>
-                <span className="text-primary font-bold">5 Mins</span>
-              </div>
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-on-surface-variant">Last Attempt</span>
-                <span className="text-primary font-bold">--</span>
-              </div>
-            </div>
-            <button className="mt-auto w-full bg-primary text-white font-bold py-3 rounded-lg text-sm hover:opacity-90 transition-opacity">Start Learning</button>
-          </div>
-
-          {/* Card 4: Asymmetric Medium */}
-          <div className="md:col-span-6 lg:col-span-8 bg-surface-container-low rounded-xl p-1 flex">
-            <div className="hidden lg:block w-1/3 bg-primary rounded-l-lg relative overflow-hidden">
-              <Image src="https://picsum.photos/seed/room/400/400" alt="Room" fill className="object-cover opacity-60 mix-blend-overlay" />
-            </div>
-            <div className="flex-1 p-8 bg-surface-container-lowest lg:rounded-r-lg">
-              <span className="text-[10px] font-bold text-secondary uppercase tracking-[0.15em] mb-3 block">SOP & Compliance</span>
-              <h3 className="text-xl font-bold text-primary font-headline mb-4">Angry Guest - Room Not Ready</h3>
-              <p className="text-sm text-on-surface-variant mb-8 line-clamp-2">Standard operating procedure for handling delayed check-ins while maintaining brand prestige and guest satisfaction.</p>
-              <div className="flex items-center gap-12">
-                <div>
-                  <p className="text-[10px] text-on-surface-variant uppercase font-bold tracking-widest mb-1">Pass Rate</p>
-                  <p className="text-lg font-bold text-primary">64%</p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-on-surface-variant uppercase font-bold tracking-widest mb-1">Avg Time</p>
-                  <p className="text-lg font-bold text-primary">15m</p>
-                </div>
-                <button className="ml-auto text-secondary font-bold text-sm border-b border-secondary hover:border-b-2 transition-all">Preview SOP</button>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 5: Acoustic Metric Special */}
-          <div className="md:col-span-3 lg:col-span-4 bg-primary text-white rounded-xl p-8 shadow-lg shadow-primary/20 flex flex-col">
-            <div className="bg-secondary p-2 w-fit rounded-md mb-6">
-              <Activity className="w-6 h-6 text-primary" />
-            </div>
-            <h3 className="text-lg font-bold font-headline mb-4">Tone & Resonance Masterclass</h3>
-            <p className="text-xs text-white/70 mb-8 leading-relaxed">Practice your vocal delivery. Our AI analyzes pitch, speed, and warmth to match the Tirat brand voice standards.</p>
-            <div className="mt-auto pt-6 border-t border-white/10 flex items-center justify-between">
-              <span className="text-[10px] font-bold tracking-widest uppercase">Acoustic Metrics</span>
-              <div className="flex -space-x-2">
-                <div className="w-6 h-6 rounded-full border-2 border-primary bg-surface-container-high"></div>
-                <div className="w-6 h-6 rounded-full border-2 border-primary bg-surface-container"></div>
-                <div className="w-6 h-6 rounded-full border-2 border-primary bg-secondary flex items-center justify-center text-[8px] font-bold text-primary">+12</div>
-              </div>
-            </div>
-          </div>
-        </div>
+        )}
       </div>
     </main>
   );

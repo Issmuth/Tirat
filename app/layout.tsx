@@ -23,7 +23,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
     <html lang="en" className={`${manrope.variable} ${inter.variable}`}>
       <body className="bg-surface font-body text-on-surface min-h-screen flex flex-col antialiased" suppressHydrationWarning>
         <Navigation />
-        <div className="flex flex-1 pt-16">
+        <div className="pt-16 flex-1">
           {children}
         </div>
       </body>

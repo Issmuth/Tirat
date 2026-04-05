@@ -1,9 +1,11 @@
 'use client';
+import { Loader } from '@/components/Loader';
 
 import { supabase } from '@/lib/supabase';
 import { UserPlus, Star, Briefcase, Activity, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { OnboardingMessage } from '@/components/OnboardingMessage';
 
 export default function StaffPage() {
   const [staffData, setStaffData] = useState<any[]>([]);     
@@ -103,6 +105,11 @@ export default function StaffPage() {
   return (
     <div className="ml-64 pt-24 p-8 min-h-screen bg-surface">
       <div className="max-w-6xl mx-auto">
+        <OnboardingMessage 
+          pageKey="staff" 
+          title="Staff Roster & Performance Profiles" 
+          message="Track every deployed session for individual staff mechanics. Monitor skill growth (Tone, Resolution, Listening) and easily add new trainees to your management dashboard." 
+        />
         <div className="flex justify-between items-end mb-8">
           <div>
             <h1 className="text-3xl font-headline font-extrabold text-primary mb-2">Staff Directory</h1>
@@ -118,9 +125,7 @@ export default function StaffPage() {
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center h-64">
-            <div className="w-8 h-8 border-4 border-primary border-t-transparent flex items-center justify-center rounded-full animate-spin"></div>
-          </div>
+          <Loader message="Loading Staff Directory" />
         ) : (!staffData || staffData.length === 0) ? (
           <div className="text-center p-12 bg-surface-container-lowest rounded-2xl border-2 border-dashed border-outline-variant/30 flex flex-col items-center">
             <div className="w-16 h-16 bg-surface-container rounded-full flex items-center justify-center mb-6">
@@ -132,7 +137,7 @@ export default function StaffPage() {
         ) : (
           <div className="flex flex-col gap-6">
             {staffData.map(staff => (
-              <div key={staff.id} className="block group">
+              <Link href={`/staff/${staff.id}`} key={staff.id} className="block group">
                  <div className="bg-surface-container-lowest hover:bg-surface-container-low border border-outline-variant/30 hover:border-primary/40 transition-all duration-300 rounded-2xl p-6 h-full flex flex-col hover:shadow-xl hover:shadow-primary/5 relative overflow-hidden">
                    {/* Background accent */}
                    <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-primary to-secondary opacity-80" />
@@ -204,7 +209,7 @@ export default function StaffPage() {
                       </div>
                    </div>
                  </div>
-              </div>
+              </Link>
             ))}
           </div>
         )}

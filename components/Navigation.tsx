@@ -16,17 +16,27 @@ import {
   Users,
   Menu,
   ChevronLeft,
-  ChevronRight,
+  PlayCircle,
   Plus
 } from 'lucide-react';
 import Image from 'next/image';
+import { HelpModal } from '@/components/HelpModal';
 
 export function Navigation() {
   const pathname = usePathname();
   const isSession = pathname === '/session/active';
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(true);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   useEffect(() => {
+    const stored = localStorage.getItem('sidebarCollapsed');
+    if (stored !== null) {
+      setIsCollapsed(stored === 'true');
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('sidebarCollapsed', String(isCollapsed));
     if (isCollapsed) {
       document.body.classList.add('sidebar-collapsed');
     } else {
@@ -95,31 +105,15 @@ export function Navigation() {
         </div>
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-2">
-            <div className="relative">
-              <Bell className="w-5 h-5 text-primary cursor-pointer active:opacity-80 transition-colors" />
-              <div className="absolute top-0 right-0 w-2 h-2 bg-secondary rounded-full border border-surface-container-lowest"></div>
-            </div>
             <div className="relative w-8 h-8 ml-4">
-              <Image
-                alt="Manager Profile"
-                className="rounded-full border border-outline-variant object-cover"
-                src="https://picsum.photos/seed/manager/100/100"
-                fill
-              />
-              <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-surface-container-lowest rounded-full"></div>
+              <span className='font-bold text-lg p-2 bg-blue-100 rounded-full'>G</span>
             </div>
           </div>
         </div>
       </nav>
 
       <aside className={`fixed left-0 top-16 h-full ${isCollapsed ? 'w-20 items-center px-4' : 'w-64 px-6'} border-r border-outline-variant/15 bg-surface-container-lowest flex flex-col py-6 gap-2 z-40 transition-all duration-300 overflow-visible`}>
-        <div className={`mb-6 flex flex-col ${isCollapsed ? 'items-center text-center' : ''}`}>
-          <p className="font-headline font-bold text-primary uppercase tracking-widest text-[10px] whitespace-nowrap truncate w-full">
-            {isCollapsed ? 'Mgmt' : 'Management'}
-          </p>        
-          {!isCollapsed && <p className="text-[10px] text-on-surface-variant font-medium whitespace-nowrap truncate">Luxe Ledger Admin</p>}
-        </div>
-        <nav className={`space-y-2 flex flex-col ${isCollapsed ? 'items-center' : ''}`}>
+        <nav className={`space-y-2 w-full flex flex-col ${isCollapsed ? 'items-center' : ''}`}>
           <Link href="/" className={`flex items-center ${isCollapsed ? 'justify-center w-12 h-12 rounded-xl' : 'gap-3 px-4 py-3 rounded-md w-full'} transition-all font-medium text-sm ${pathname === '/' ? 'bg-surface text-secondary shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-low'}`} title={isCollapsed ? "Dashboard" : ""}>      
             <LayoutDashboard className="w-5 h-5 shrink-0" />
             {!isCollapsed && <span className="whitespace-nowrap">Dashboard</span>}
@@ -138,26 +132,28 @@ export function Navigation() {
           </Link>
           
           <div className="pt-4 w-full">
-            <Link href="/session" className={`flex items-center ${isCollapsed ? 'justify-center w-12 h-12 rounded-full mx-auto' : 'justify-between gap-3 px-4 py-3 rounded-xl w-full'} transition-all font-medium text-sm ${pathname === '/session' ? 'bg-primary text-on-primary shadow-lg shadow-primary/20 scale-105' : 'bg-surface-container-high text-primary hover:bg-primary hover:text-white'} group relative`} title={isCollapsed ? "Create Session" : ""}>
-              <div className="flex items-center gap-3">        
-                {isCollapsed ? <Plus className="w-6 h-6 shrink-0 transition-transform group-hover:rotate-90" /> : <Signal className="w-5 h-5 shrink-0" />}
+            <Link href="/session" className={`flex items-center ${isCollapsed ? 'justify-center w-12 h-12 rounded-full mx-auto' : 'justify-between gap-3 px-4 py-3 rounded-xl w-full'} transition-all font-medium text-sm border ${pathname === '/session' ? 'border-primary text-primary bg-primary/5 shadow-sm scale-[1.02]' : 'border-outline-variant/30 text-primary hover:border-primary/50 hover:bg-primary/5'} group relative`} title={isCollapsed ? "Create Session" : ""}>
+              <div className="flex items-center gap-3">
+                <PlayCircle className="w-5 h-5 shrink-0 transition-transform group-hover:scale-110" />
                 {!isCollapsed && <span className="whitespace-nowrap font-bold">Create Session</span>}
               </div>
-              {!isCollapsed && <Plus className="w-4 h-4 shrink-0 opacity-50 group-hover:opacity-100 transition-opacity" />}
+              {!isCollapsed && <Plus className="w-4 h-4 shrink-0 transition-transform group-hover:rotate-90" />}
             </Link>
           </div>
         </nav>
         <div className={`mt-auto space-y-2 pt-6 border-t border-outline-variant/15 w-full flex flex-col ${isCollapsed ? 'items-center' : ''}`}>
-          <a href="#" className={`flex items-center ${isCollapsed ? 'justify-center w-12 h-12 rounded-xl' : 'gap-3 px-4 py-3 w-full rounded-md'} text-on-surface-variant hover:bg-surface-container-low transition-all font-medium text-sm`} title={isCollapsed ? "Help" : ""}>
+          <button onClick={() => setIsHelpOpen(true)} className={`flex items-center ${isCollapsed ? 'justify-center w-12 h-12 rounded-xl' : 'gap-3 px-4 py-3 w-full rounded-md'} text-on-surface-variant hover:bg-surface-container-low transition-all font-medium text-sm`} title={isCollapsed ? "Help" : ""}>
             <HelpCircle className="w-5 h-5 shrink-0" />
-            {!isCollapsed && <span className="whitespace-nowrap">Help</span>}
-          </a>
+            {!isCollapsed && <span className="whitespace-nowrap">Help</span>}   
+          </button>
           <a href="#" className={`flex items-center ${isCollapsed ? 'justify-center w-12 h-12 rounded-xl' : 'gap-3 px-4 py-3 w-full rounded-md'} text-on-surface-variant hover:bg-surface-container-low transition-all font-medium text-sm`} title={isCollapsed ? "Settings" : ""}>
             <Settings className="w-5 h-5 shrink-0" />
             {!isCollapsed && <span className="whitespace-nowrap">Settings</span>}
           </a>
         </div>
       </aside>
+
+      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
     </>
   );
 }
