@@ -1,12 +1,28 @@
 'use client';
 
-import { ClipboardCheck, Brain, CheckCircle, Circle, XCircle, Sparkles, Loader2 } from 'lucide-react';
+import { ClipboardCheck, Brain, CheckCircle, Circle, XCircle, Sparkles, Loader2, Headphones } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
+import { EvaluationPlayer } from './EvaluationPlayer';
 
-export function EvaluationReport({ evaluation, employeeName, employeeRole, scenarioTitle }: { evaluation: any, employeeName?: string, employeeRole?: string, scenarioTitle?: string }) {
+export function EvaluationReport({ 
+  evaluation, 
+  employeeName, 
+  employeeRole, 
+  scenarioTitle,
+  conversationId,
+  transcripts
+}: { 
+  evaluation: any, 
+  employeeName?: string, 
+  employeeRole?: string, 
+  scenarioTitle?: string,
+  conversationId?: string,
+  transcripts?: any[]
+}) {
   const name = employeeName || 'Unknown Trainee';
   const role = employeeRole || 'Unknown Role';
+  const [isPlaying, setIsPlaying] = useState(false);
   
   if (!evaluation) return <div className="p-12 text-center text-on-surface-variant">No evaluation data available.</div>;
 
@@ -25,7 +41,15 @@ export function EvaluationReport({ evaluation, employeeName, employeeRole, scena
             <span className="text-[10px] font-label uppercase tracking-[0.2em] text-on-surface-variant font-medium">Session ID: #{evaluation.session_id ? `DB-${evaluation.session_id}` : `ATM-${Math.floor(Math.random() * 9000) + 1000}`}</span>
           </div>
           <h1 className="text-4xl font-headline font-extrabold text-primary tracking-tight">{scenarioTitle}</h1>
-          <p className="text-on-surface-variant max-w-lg mt-2">Employee: <strong>{name}</strong> ({role}) <br/>Evaluation of premium guest interaction and SOP compliance.</p>
+          <p className="text-on-surface-variant max-w-lg mt-2 mb-6">Employee: <strong>{name}</strong> ({role}) <br/>Evaluation of premium guest interaction and SOP compliance.</p>
+          
+          <button 
+            onClick={() => setIsPlaying(true)}
+            className="flex items-center gap-3 px-6 py-3 bg-primary text-secondary-container rounded-xl shadow-lg hover:shadow-xl hover:bg-primary-container transition-all active:scale-95 group font-bold tracking-wide"
+          >
+            <Headphones className="w-5 h-5 text-secondary transition-transform group-hover:scale-110" />
+            Listen to Session
+          </button>
         </div>
         <div className="bg-surface-container-lowest p-8 shadow-sm flex items-center gap-6 border-l-4 border-secondary min-w-[320px]">
           <div className="relative w-20 h-20 flex items-center justify-center"> 
@@ -166,6 +190,15 @@ export function EvaluationReport({ evaluation, employeeName, employeeRole, scena
           </div>
         )}
       </div>
+
+      {/* Embedded Player Drawer */}
+      <EvaluationPlayer 
+        isOpen={isPlaying} 
+        onClose={() => setIsPlaying(false)} 
+        conversationId={conversationId}
+        transcripts={transcripts}
+        evaluation={evaluation}
+      />
     </div>
   );
 }

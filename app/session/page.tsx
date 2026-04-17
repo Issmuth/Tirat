@@ -87,12 +87,16 @@ export default function CreateSession() {
   const confirmStartSession = () => {
     const employee = employees.find(emp => emp.id === selectedEmployee);
     if (!employee) return;
+    
+    const selectedScenario = scenarios.find(s => (s.scenario_key || s.id) === scenario);
+    const duration = selectedScenario?.duration || '10 Mins';
 
     const params = new URLSearchParams({
         id: employee.id,
         name: employee.name,
         role: employee.role,
-        scenario: scenario
+        scenario: scenario,
+        duration: duration
     });
     router.push(`/session/active?${params.toString()}`);
   };

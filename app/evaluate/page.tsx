@@ -11,6 +11,7 @@ function EvaluateContent() {
   const role = searchParams.get('role') || 'Unknown';
   const scenario = searchParams.get('scenario') || 'Unknown';
   const employeeId = searchParams.get('id') || '';
+  const conversationId = searchParams.get('conversationId') || '';
 
   const [status, setStatus] = useState('Analyzing transcript...');
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +39,7 @@ function EvaluateContent() {
         const res = await fetch('/api/evaluate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, role, scenario, transcripts, frames })
+          body: JSON.stringify({ name, role, scenario, transcripts, frames, conversationId })   
         });
 
         if (!res.ok) {

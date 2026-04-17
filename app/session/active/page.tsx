@@ -16,15 +16,34 @@ function ActiveSessionContent() {
   const name = searchParams.get('name') || 'Unknown Trainee';
   const role = searchParams.get('role') || 'Unknown Role';
   const scenario = searchParams.get('scenario') || 'Unknown Scenario';
-    const employeeId = searchParams.get('id') || '';
-    const agentId = searchParams.get('agentId') || '';
+  const durationStr = searchParams.get('duration') || '10 Mins';
+  
+  // Extract number from "10 Mins" or default to 10
+  const durationInMinutes = parseInt(durationStr.replace(/\D/g, ''), 10) || 10;
+  const maxDurationInSeconds = durationInMinutes * 60;
 
-    const reportUrl = `/evaluate?id=${encodeURIComponent(employeeId)}&name=${encodeURIComponent(name)}&role=${encodeURIComponent(role)}&scenario=${encodeURIComponent(scenario)}`;
+  const employeeId = searchParams.get('id') || '';
+  const agentId = searchParams.get('agentId') || '';
+
+  const getReportUrl = (convId?: string) => {
+    let url = `/evaluate?id=${encodeURIComponent(employeeId)}&name=${encodeURIComponent(name)}&role=${encodeURIComponent(role)}&scenario=${encodeURIComponent(scenario)}`;
+    if (convId) {
+      url += `&conversationId=${encodeURIComponent(convId)}`;
+    }
+    return url;
+  };
+
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [transcripts, setTranscripts] = useState<{ source: string; text: string }[]>([]);
+  const [transcripts, setTranscripts] = useState<{ source: string; text: string; time: number }[]>([]);
   const [balance, setBalance] = useState({ you: 35, guest: 65 });
   const [frames, setFrames] = useState<string[]>([]);
   const [isVideoActive, setIsVideoActive] = useState(false);
+
+  // Use elapsed time reference so we can use it inside the onMessage callback securely
+  const elapsedRef = useRef(elapsedSeconds);
+  useEffect(() => {
+    elapsedRef.current = elapsedSeconds;
+  }, [elapsedSeconds]);
 
   // ElevenLabs Conversational AI Integration
   const conversation = useConversation({
@@ -43,7 +62,10 @@ function ActiveSessionContent() {
       const text = msg.message || msg.text || '';
 
       if (text) {
-        setTranscripts((prev) => [...prev, { source, text }]);
+        setTranscripts((prev) => {
+          // Use elapsed time as a rough timestamp for the live message
+          return [...prev, { source, text, time: elapsedRef.current }];
+        });
         
         // Naive approximation for visual purposes: adjust voice balance slightly towards who is speaking
         setBalance(prev => {
@@ -168,6 +190,13 @@ function ActiveSessionContent() {
       document.exitFullscreen().catch(err => console.warn('Exit fullscreen failed:', err));
     }
 
+    let convId: string | undefined = undefined;
+    try {
+      convId = conversation?.getId?.();
+    } catch (e) {
+      console.warn("Could not get conversation ID:", e);
+    }
+
     if (isConnected) {
       await conversation.endSession();
     }
@@ -183,10 +212,19 @@ function ActiveSessionContent() {
     localStorage.setItem('Tirat_latest_frames', JSON.stringify(frames));
 
     // Slight delay to ensure saving before routing and give the user feedback
+    const url = getReportUrl(convId);
     setTimeout(() => {
-      window.location.href = reportUrl;
+      window.location.href = url;
     }, 300);
-  }, [conversation, isConnected, transcripts, frames, reportUrl]);
+  }, [conversation, isConnected, transcripts, frames]);
+
+  // Enforce Scenario Duration Auto-termination
+  useEffect(() => {
+    if (isConnected && elapsedSeconds >= maxDurationInSeconds) {
+      console.log(`Scenario maximum duration of ${maxDurationInSeconds}s reached. Ending session automatically.`);
+      handleEndSession();
+    }
+  }, [elapsedSeconds, isConnected, maxDurationInSeconds, handleEndSession]);
 
   return (
     <main className="flex-grow flex flex-col p-8 items-center justify-between w-full h-[calc(100dvh-4rem)] bg-surface overflow-hidden relative">     

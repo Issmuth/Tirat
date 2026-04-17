@@ -156,7 +156,13 @@ export default function StaffDetail({ params }: { params: Promise<{ id: string }
          
          <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant/30 shadow-xl overflow-hidden relative">
             {selectedEvaluation ? (
-                <EvaluationReport evaluation={selectedEvaluation.evaluation_data} employeeName={selectedEvaluation.employee_name} employeeRole={selectedEvaluation.employee_role} />
+                <EvaluationReport 
+                  evaluation={selectedEvaluation.evaluation_data} 
+                  employeeName={selectedEvaluation.employee_name} 
+                  employeeRole={selectedEvaluation.employee_role}
+                  conversationId={selectedEvaluation.conversation_id}
+                  transcripts={selectedEvaluation.transcript}
+                />
             ) : (
                 <div className="p-24 text-center text-on-surface-variant">Select a session above to view its detailed report.</div>
             )}

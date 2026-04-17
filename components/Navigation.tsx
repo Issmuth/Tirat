@@ -122,6 +122,10 @@ export function Navigation() {
             <BookOpen className="w-5 h-5 shrink-0" />
             {!isCollapsed && <span className="whitespace-nowrap">Scenarios</span>}
           </Link>
+          <Link href="/sops" className={`flex items-center ${isCollapsed ? 'justify-center w-12 h-12 rounded-xl' : 'gap-3 px-4 py-3 rounded-md w-full'} transition-all font-medium text-sm ${pathname === '/sops' ? 'bg-surface text-secondary shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-low'}`} title={isCollapsed ? "Context Dictionary" : ""}>
+             <FileText className="w-5 h-5 shrink-0" />
+            {!isCollapsed && <span className="whitespace-nowrap">Context Dictionary</span>}
+          </Link>
           <Link href="/staff" className={`flex items-center ${isCollapsed ? 'justify-center w-12 h-12 rounded-xl' : 'gap-3 px-4 py-3 rounded-md w-full'} transition-all font-medium text-sm ${pathname === '/staff' ? 'bg-surface text-secondary shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-low'}`} title={isCollapsed ? "Staff Directory" : ""}>
             <Users className="w-5 h-5 shrink-0" />
             {!isCollapsed && <span className="whitespace-nowrap">Staff Directory</span>}
